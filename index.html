@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AMIN SIGNAL BOT</title>
+<style>
+:root{color-scheme:dark;--bg:#080d1b;--panel:#111a31;--line:#263654;--muted:#9aabc8;--blue:#668bff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#172449,#080d1b 55%);font-family:system-ui,Arial;color:#f5f7ff;min-height:100vh;padding:22px}
+main{max-width:620px;margin:0 auto}.brand{text-align:center;margin:16px 0 24px}.brand h1{margin:0;font-size:28px;letter-spacing:1px}.brand p{color:var(--muted);margin:7px 0}
+.card{background:rgba(17,26,49,.96);border:1px solid var(--line);border-radius:20px;padding:20px;margin:14px 0;box-shadow:0 14px 40px #0005}
+label{display:block;color:var(--muted);font-size:14px;margin:12px 0 6px}select,button{width:100%;border-radius:12px;padding:14px;border:1px solid var(--line);background:#0b1328;color:white;font-size:16px}
+button{background:linear-gradient(100deg,#456df0,#8655df);border:0;font-weight:700;margin-top:18px}
+button:disabled{opacity:.6}.signal{text-align:center;padding:24px 10px}.direction{font-size:42px;font-weight:850;letter-spacing:2px}.up{color:#39d995}.down{color:#ff647c}.wait{color:#ffcf66}
+.meta{color:var(--muted);font-size:14px;line-height:1.8;overflow-wrap:anywhere}.status{font-size:13px;color:var(--muted);text-align:center;margin:10px}
+.warning{font-size:12px;color:#aebbd2;line-height:1.6}.pill{display:inline-block;border:1px solid #33466d;border-radius:99px;padding:5px 10px;color:#b7c8ff;font-size:12px}
+</style>
+</head>
+<body><main>
+<header class="brand"><h1>⚡ AMIN SIGNAL BOT</h1><p>QUOTEX OTC · QUANTEX API</p><span class="pill">MANUAL TRADING SIGNALS</span></header>
+<section class="card">
+<label for="pair">Market Pair</label>
+<select id="pair"><option value="EURUSD_otc">EUR/USD OTC</option><option value="GBPUSD_otc">GBP/USD OTC</option><option value="USDJPY_otc">USD/JPY OTC</option></select>
+<label for="tf">Timeframe</label>
+<select id="tf"><option value="M1">1 Minute</option><option value="M5">5 Minutes</option></select>
+<button id="go" onclick="getSignal()">GET SIGNAL</button>
+<div class="status" id="status">Ready — tap Get Signal</div>
+</section>
+<section class="card signal">
+<div class="meta" id="pairname">EUR/USD OTC · M1</div>
+<div class="direction wait" id="direction">WAIT</div>
+<div class="meta" id="details">No signal requested yet</div>
+</section>
+<section class="card warning">
+<strong>Important:</strong> Signals are analysis, not a guarantee. Confirm the pair and entry time in Quotex before placing any trade. This website does not connect to your Quotex account and does not place trades automatically.
+</section>
+<div class="status" id="apiStatus">Checking server…</div>
+</main>
+<script>
+const pairNames={EURUSD_otc:"EUR/USD OTC",GBPUSD_otc:"GBP/USD OTC",USDJPY_otc:"USD/JPY OTC"};
+async function checkServer(){
+ try{
+  const r=await fetch('/api/health'); const d=await r.json();
+  document.getElementById('apiStatus').textContent=d.api_key_configured?'Server ready · QUANTEX key configured':'Server online · API key not configured';
+ }catch(e){document.getElementById('apiStatus').textContent='Server connection unavailable';}
+}
+async function getSignal(){
+ const btn=document.getElementById('go'), pair=document.getElementById('pair').value, tf=document.getElementById('tf').value;
+ btn.disabled=true; document.getElementById('status').textContent='Requesting signal from QUANTEX…';
+ document.getElementById('direction').textContent='…'; document.getElementById('direction').className='direction wait';
+ document.getElementById('pairname').textContent=pairNames[pair]+' · '+tf;
+ document.getElementById('details').textContent='Please wait';
+ try{
+  const r=await fetch('/api/signal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pair,timeframe:tf})});
+  const d=await r.json();
+  if(!r.ok || !d.ok) throw new Error(d.error||'Signal request failed');
+  const s=d.signal||{}, dir=s.display_direction||'WAIT';
+  document.getElementById('direction').textContent=dir;
+  document.getElementById('direction').className='direction '+(dir==='UP'?'up':dir==='DOWN'?'down':'wait');
+  document.getElementById('details').textContent=[
+   s.confidence!=null?'Confidence: '+s.confidence+'%':null,
+   s.payout!=null?'Payout: '+s.payout+'%':null,
+   s.entry_at?'Entry: '+s.entry_at:null,
+   s.expiry_at?'Expiry: '+s.expiry_at:null,
+   s.status?'Status: '+s.status:null
+  ].filter(Boolean).join(' · ') || (s.status==='no_signal'?'No valid setup right now. Try again later.':'Signal received.');
+  document.getElementById('status').textContent=dir==='WAIT'?'No trade setup right now':'Signal received from QUANTEX';
+ }catch(e){
+  document.getElementById('direction').textContent='WAIT';
+  document.getElementById('direction').className='direction wait';
+  document.getElementById('details').textContent=e.message;
+  document.getElementById('status').textContent='Could not get a signal';
+ }finally{btn.disabled=false;}
+}
+document.getElementById('pair').addEventListener('change',()=>document.getElementById('pairname').textContent=pairNames[document.getElementById('pair').value]+' · '+document.getElementById('tf').value);
+document.getElementById('tf').addEventListener('change',()=>document.getElementById('pairname').textContent=pairNames[document.getElementById('pair').value]+' · '+document.getElementById('tf').value);
+checkServer();
+</script></body></html>
